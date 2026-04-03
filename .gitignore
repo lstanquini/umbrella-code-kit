@@ -1,0 +1,7 @@
+.DS_Store
+.omc/
+.opencode/state/
+.opencode/logs/
+node_modules/
+__pycache__/
+.pytest_cache/

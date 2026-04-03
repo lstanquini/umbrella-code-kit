@@ -1,0 +1,25 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // Copy this file to your global OpenCode config once.
+  // Typical locations:
+  //   ~/.config/opencode/opencode.jsonc
+  //   ~/.config/opencode/opencode.json
+  //
+  // Recommended posture:
+  // - set one cheap default model here or via /models
+  // - keep premium providers connected but non-default
+  // - use umbrella-coding docs/evals to decide when premium fallback is actually justified
+  //
+  // Example only:
+  // "model": "openrouter/<your-cheap-default-model>",
+  "default_agent": "build",
+  "share": "manual",
+  "compaction": {
+    "auto": true,
+    "prune": true,
+    "reserved": 12000
+  },
+  "permission": {
+    "webfetch": "ask"
+  }
+}

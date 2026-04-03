@@ -1,0 +1,63 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "default_agent": "build",
+  "share": "manual",
+  "compaction": {
+    "auto": true,
+    "prune": true,
+    "reserved": 12000
+  },
+  "permission": {
+    "webfetch": "ask"
+  },
+  "agent": {
+    "build": {
+      "description": "Main delivery agent. Reads project context first, infers or respects the project profile, maps unfamiliar codebases, edits carefully, verifies, and updates state before closing.",
+      "prompt": "{file:./.opencode/prompts/build.md}",
+      "steps": 24
+    },
+    "plan": {
+      "description": "Read-first planning agent for understanding unfamiliar codebases, inferring the likely project profile, and producing safe execution plans.",
+      "prompt": "{file:./.opencode/prompts/plan.md}",
+      "steps": 12,
+      "permission": {
+        "edit": "deny",
+        "bash": "ask",
+        "webfetch": "ask"
+      }
+    },
+    "project-mapper": {
+      "description": "Maps the codebase quickly: stack, entrypoints, source of truth, likely project profile, risks, and directories.",
+      "mode": "subagent",
+      "hidden": true,
+      "prompt": "{file:./.opencode/agents/project-mapper.md}",
+      "permission": {
+        "edit": "deny",
+        "bash": "ask",
+        "webfetch": "ask"
+      }
+    },
+    "reviewer": {
+      "description": "Read-only reviewer focused on bugs, regressions, risky assumptions, and profile-aware verification gaps.",
+      "mode": "subagent",
+      "hidden": true,
+      "prompt": "{file:./.opencode/agents/reviewer.md}",
+      "permission": {
+        "edit": "deny",
+        "bash": "ask",
+        "webfetch": "ask"
+      }
+    },
+    "verifier": {
+      "description": "Profile-aware verification subagent that runs the smallest useful validation and summarizes evidence.",
+      "mode": "subagent",
+      "hidden": true,
+      "prompt": "{file:./.opencode/agents/verifier.md}",
+      "permission": {
+        "edit": "deny",
+        "bash": "allow",
+        "webfetch": "ask"
+      }
+    }
+  }
+}
