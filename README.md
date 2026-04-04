@@ -48,7 +48,7 @@ Na pratica, isso significa:
 
 - `OpenCode` como runtime principal
 - `GSD` como memoria viva e continuidade
-- padrao estrutural inspirado na Jummp
+- padrao estrutural orientado a continuidade, contexto e entrega disciplinada
 - compatibilidade de contexto com Claude Code / OMC quando necessario
 
 ## Core e adapters
