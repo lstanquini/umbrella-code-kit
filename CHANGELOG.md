@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.3 - 2026-04-04
+
+Root-aware bootstrap hardening for existing repositories.
+
+Included in this update:
+
+- bootstrap now adopts compatible existing continuity roots instead of always forcing `.planning/`
+- bootstrap now supports non-destructive overlay merge for selected canonical files (`AGENTS.md`, `docs/README.md`, and the selected memory-root files)
+- existing content is preserved and umbrella additions are appended as managed, idempotent blocks
+- bootstrap now writes `.umbrella/install-manifest.tsv` with the selected roots plus `created`, `merged`, and `skipped` entries
+- planning and memory roots can also be overridden explicitly through `UMBRELLA_PLANNING_ROOT` and `UMBRELLA_MEMORY_ROOT`
+- validation script now verifies root adoption, non-creation of parallel `.planning/`, manifest output, and rerun idempotence on existing repositories
+
 ## 0.1.2 - 2026-04-03
 
 Publication readiness update.

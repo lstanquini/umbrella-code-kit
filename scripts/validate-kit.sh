@@ -9,7 +9,8 @@ cd "$ROOT_DIR"
 
 empty_dir="$(mktemp -d /tmp/umbrella-validate-empty-XXXXXX)"
 existing_dir="$(mktemp -d /tmp/umbrella-validate-existing-XXXXXX)"
-trap 'rm -rf "$empty_dir" "$existing_dir"' EXIT
+structured_dir="$(mktemp -d /tmp/umbrella-validate-structured-XXXXXX)"
+trap 'rm -rf "$empty_dir" "$existing_dir" "$structured_dir"' EXIT
 
 ./bootstrap.sh "$empty_dir" >/dev/null
 [[ -f "$empty_dir/AGENTS.md" ]]
@@ -17,6 +18,8 @@ trap 'rm -rf "$empty_dir" "$existing_dir"' EXIT
 [[ -f "$empty_dir/docs/context-discipline.md" ]]
 [[ -f "$empty_dir/docs/runtime-harness-awareness.md" ]]
 [[ -f "$empty_dir/profiles/backend-api.md" ]]
+[[ -f "$empty_dir/.umbrella/install-manifest.tsv" ]]
+grep -q $'^created\tAGENTS.md$' "$empty_dir/.umbrella/install-manifest.tsv"
 
 mkdir -p "$existing_dir/docs"
 printf 'preexisting agents\n' > "$existing_dir/AGENTS.md"
@@ -29,6 +32,31 @@ grep -q '^# Existing docs$' "$existing_dir/docs/README.md"
 [[ -f "$existing_dir/profiles/automation.md" ]]
 [[ -f "$existing_dir/docs/context-discipline.md" ]]
 [[ -f "$existing_dir/docs/runtime-harness-awareness.md" ]]
+[[ -f "$existing_dir/.umbrella/install-manifest.tsv" ]]
+grep -q $'^merged\tAGENTS.md$' "$existing_dir/.umbrella/install-manifest.tsv"
+grep -q $'^merged\tdocs/README.md$' "$existing_dir/.umbrella/install-manifest.tsv"
+
+mkdir -p "$structured_dir/docs/planning" "$structured_dir/docs/memory"
+printf 'existing structured contract\n' > "$structured_dir/AGENTS.md"
+printf '# Existing structured docs\n' > "$structured_dir/docs/README.md"
+printf '# Existing memory root\n' > "$structured_dir/docs/memory/README.md"
+./bootstrap.sh "$structured_dir" >/dev/null
+
+[[ ! -e "$structured_dir/.planning" ]]
+[[ -f "$structured_dir/docs/planning/PROJECT.md" ]]
+[[ -f "$structured_dir/docs/planning/STATE.md" ]]
+[[ -f "$structured_dir/docs/planning/DECISIONS.md" ]]
+[[ -f "$structured_dir/docs/memory/README.md" ]]
+[[ -f "$structured_dir/.umbrella/install-manifest.tsv" ]]
+grep -q $'^planning_root\tdocs/planning$' "$structured_dir/.umbrella/install-manifest.tsv"
+grep -q $'^memory_root\tdocs/memory$' "$structured_dir/.umbrella/install-manifest.tsv"
+grep -q 'docs/planning/STATE.md' "$structured_dir/AGENTS.md"
+grep -q 'docs/memory/' "$structured_dir/AGENTS.md"
+
+./bootstrap.sh "$structured_dir" >/dev/null
+[[ "$(grep -c '^<!-- umbrella-coding:begin file=AGENTS.md -->$' "$structured_dir/AGENTS.md")" -eq 1 ]]
+[[ "$(grep -c '^<!-- umbrella-coding:begin file=docs/README.md -->$' "$structured_dir/docs/README.md")" -eq 1 ]]
+[[ "$(grep -c '^<!-- umbrella-coding:begin file=docs/memory/README.md -->$' "$structured_dir/docs/memory/README.md")" -eq 1 ]]
 
 [[ -f "$ROOT_DIR/examples/greenfield-backend-api/.planning/PROJECT.md" ]]
 [[ -f "$ROOT_DIR/examples/existing-automation-repo/.planning/PROJECT.md" ]]

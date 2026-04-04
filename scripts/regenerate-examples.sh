@@ -12,6 +12,7 @@ rm -rf "$GREENFIELD_DIR" "$EXISTING_DIR"
 mkdir -p "$GREENFIELD_DIR" "$EXISTING_DIR"
 
 ./bootstrap.sh "$GREENFIELD_DIR" >/dev/null
+rm -rf "$GREENFIELD_DIR/.umbrella"
 mkdir -p "$GREENFIELD_DIR/apps/api" "$GREENFIELD_DIR/tests"
 cat > "$GREENFIELD_DIR/README.md" <<'DOC'
 # greenfield-backend-api
@@ -153,6 +154,7 @@ if __name__ == "__main__":
     print(run())
 DOC
 ./bootstrap.sh "$EXISTING_DIR" >/dev/null
+rm -rf "$EXISTING_DIR/.umbrella"
 cat > "$EXISTING_DIR/.planning/PROJECT.md" <<'DOC'
 # existing-automation-repo
 

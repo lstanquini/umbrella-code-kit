@@ -277,6 +277,41 @@ cd /path/to/umbrella-coding
 ./bootstrap.sh /path/to/project
 ```
 
+## Comportamento em projeto existente (sobreposicao segura)
+
+O bootstrap foi desenhado para evitar sobrescrita leviana.
+
+Regras atuais:
+
+- roots canônicas de continuidade compatíveis sao adotadas automaticamente quando ja existem
+- `docs/planning/` e `planning/` podem virar a raiz de planning no lugar de `.planning/`
+- `docs/memory/` e `memory/` podem virar a raiz de memory no lugar do default
+- arquivos inexistentes do kit sao criados normalmente
+- arquivos existentes fora do conjunto de merge seguro continuam como `skip`
+- arquivos existentes no conjunto de merge seguro recebem um bloco de overlay idempotente, preservando o conteudo original
+
+Conjunto de merge seguro atual:
+
+- `AGENTS.md`
+- `docs/README.md`
+- `docs/memory/README.md`
+- `docs/memory/PRINCIPLES.md`
+- `docs/memory/DECISIONS.md`
+- `docs/memory/MEMORY_INDEX.md`
+
+Cada instalacao gera um manifesto em:
+
+- `.umbrella/install-manifest.tsv`
+
+Esse manifesto registra as roots escolhidas (`planning_root`, `memory_root`, `docs_readme`) e tambem `created`, `merged` e `skipped`.
+
+Overrides opcionais:
+
+- `UMBRELLA_PLANNING_ROOT=<relative/path>`
+- `UMBRELLA_MEMORY_ROOT=<relative/path>`
+
+O estado final pretendido e ter um unico modelo operacional do umbrella, sem criar um segundo canônico paralelo so porque o projeto ja usava outro layout equivalente.
+
 Depois:
 
 1. configure o OpenCode global uma vez

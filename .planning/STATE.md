@@ -7,8 +7,8 @@ v1 complete and phase-5 large-project hardening complete. The next work is optio
 ## Current Position
 
 - Status: v1 complete with post-v1 hardening for context discipline, runtime awareness, subagent coordination, and large-project continuity discipline
-- Last activity: 2026-04-04 - clarified that bootstrapped `docs/memory/` starts as sparse seed context, not established project memory
-- Resume point: if work resumes, choose between release packaging, more examples, or optional future enhancements
+- Last activity: 2026-04-04 - made bootstrap root-aware so existing compatible planning/memory roots are adopted without creating a parallel canonical structure
+- Resume point: if work resumes, the next practical step is a dry-run against a mature repository to confirm adoption behavior outside synthetic validation
 
 ## Regression Baseline
 
