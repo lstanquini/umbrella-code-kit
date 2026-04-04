@@ -7,8 +7,8 @@ v1 complete and phase-5 large-project hardening complete. The next work is optio
 ## Current Position
 
 - Status: v1 complete with post-v1 hardening for context discipline, runtime awareness, subagent coordination, and large-project continuity discipline
-- Last activity: 2026-04-04 - made bootstrap root-aware so existing compatible planning/memory roots are adopted without creating a parallel canonical structure
-- Resume point: if work resumes, the next practical step is a dry-run against a mature repository to confirm adoption behavior outside synthetic validation
+- Last activity: 2026-04-04 - added a real bootstrap planning phase plus `--dry-run` and `--format=json` so adoption can be inspected before any write
+- Resume point: if work resumes, the next practical step is a controlled dry-run against a mature repository outside the synthetic validation suite
 
 ## Regression Baseline
 

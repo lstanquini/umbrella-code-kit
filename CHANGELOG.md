@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.4 - 2026-04-04
+
+Predictable bootstrap planning before write.
+
+Included in this update:
+
+- bootstrap now builds a real execution plan before applying changes
+- `--dry-run` shows the exact plan without writing files
+- `--format=json` exposes the same plan in structured form for automation
+- validation now verifies dry-run output and confirms that dry-run does not write target files
+
 ## 0.1.3 - 2026-04-04
 
 Root-aware bootstrap hardening for existing repositories.

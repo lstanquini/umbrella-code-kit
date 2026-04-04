@@ -19,7 +19,11 @@ trap 'rm -rf "$empty_dir" "$existing_dir" "$structured_dir"' EXIT
 [[ -f "$empty_dir/docs/runtime-harness-awareness.md" ]]
 [[ -f "$empty_dir/profiles/backend-api.md" ]]
 [[ -f "$empty_dir/.umbrella/install-manifest.tsv" ]]
-grep -q $'^created\tAGENTS.md$' "$empty_dir/.umbrella/install-manifest.tsv"
+grep -q $'^create\tAGENTS.md$' "$empty_dir/.umbrella/install-manifest.tsv"
+
+empty_dry_run="$(./bootstrap.sh --dry-run "$empty_dir")"
+grep -q 'planning_root: .planning' <<<"$empty_dry_run"
+grep -q 'memory_root: docs/memory' <<<"$empty_dry_run"
 
 mkdir -p "$existing_dir/docs"
 printf 'preexisting agents\n' > "$existing_dir/AGENTS.md"
@@ -33,13 +37,26 @@ grep -q '^# Existing docs$' "$existing_dir/docs/README.md"
 [[ -f "$existing_dir/docs/context-discipline.md" ]]
 [[ -f "$existing_dir/docs/runtime-harness-awareness.md" ]]
 [[ -f "$existing_dir/.umbrella/install-manifest.tsv" ]]
-grep -q $'^merged\tAGENTS.md$' "$existing_dir/.umbrella/install-manifest.tsv"
-grep -q $'^merged\tdocs/README.md$' "$existing_dir/.umbrella/install-manifest.tsv"
+grep -q $'^merge\tAGENTS.md$' "$existing_dir/.umbrella/install-manifest.tsv"
+grep -q $'^merge\tdocs/README.md$' "$existing_dir/.umbrella/install-manifest.tsv"
 
 mkdir -p "$structured_dir/docs/planning" "$structured_dir/docs/memory"
 printf 'existing structured contract\n' > "$structured_dir/AGENTS.md"
 printf '# Existing structured docs\n' > "$structured_dir/docs/README.md"
 printf '# Existing memory root\n' > "$structured_dir/docs/memory/README.md"
+
+structured_dry_run="$(./bootstrap.sh --dry-run "$structured_dir")"
+grep -q 'planning_root: docs/planning' <<<"$structured_dry_run"
+grep -q 'memory_root: docs/memory' <<<"$structured_dry_run"
+grep -q 'merge: AGENTS.md' <<<"$structured_dry_run"
+[[ ! -e "$structured_dir/.umbrella" ]]
+[[ ! -e "$structured_dir/docs/context-discipline.md" ]]
+
+structured_dry_run_json="$(./bootstrap.sh --dry-run --format=json "$structured_dir")"
+grep -q '"planning_root": "docs/planning"' <<<"$structured_dry_run_json"
+grep -q '"memory_root": "docs/memory"' <<<"$structured_dry_run_json"
+grep -q '"type": "merge"' <<<"$structured_dry_run_json"
+
 ./bootstrap.sh "$structured_dir" >/dev/null
 
 [[ ! -e "$structured_dir/.planning" ]]

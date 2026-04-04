@@ -277,6 +277,18 @@ cd /path/to/umbrella-coding
 ./bootstrap.sh /path/to/project
 ```
 
+Inspecao sem escrita:
+
+```bash
+./bootstrap.sh --dry-run /path/to/project
+```
+
+Saida estruturada:
+
+```bash
+./bootstrap.sh --dry-run --format=json /path/to/project
+```
+
 ## Comportamento em projeto existente (sobreposicao segura)
 
 O bootstrap foi desenhado para evitar sobrescrita leviana.
@@ -303,12 +315,22 @@ Cada instalacao gera um manifesto em:
 
 - `.umbrella/install-manifest.tsv`
 
-Esse manifesto registra as roots escolhidas (`planning_root`, `memory_root`, `docs_readme`) e tambem `created`, `merged` e `skipped`.
+Esse manifesto registra as roots escolhidas (`planning_root`, `memory_root`, `docs_readme`) e tambem `create`, `merge` e `skip`.
 
 Overrides opcionais:
 
 - `UMBRELLA_PLANNING_ROOT=<relative/path>`
 - `UMBRELLA_MEMORY_ROOT=<relative/path>`
+- `UMBRELLA_DOCS_README=<relative/path>`
+
+O `--dry-run` usa a mesma logica real do bootstrap:
+
+- detecta roots compativeis
+- resolve onde cada arquivo do kit cairia
+- informa o que seria `create`, `merge` e `skip`
+- nao escreve manifesto nem altera arquivos do projeto
+
+Hoje o bootstrap ainda nao tem rollback automatico por manifesto.
 
 O estado final pretendido e ter um unico modelo operacional do umbrella, sem criar um segundo canônico paralelo so porque o projeto ja usava outro layout equivalente.
 

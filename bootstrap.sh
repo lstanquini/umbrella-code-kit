@@ -4,76 +4,273 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TEMPLATE_DIR="$SCRIPT_DIR/templates"
 GLOBAL_CONFIG_PATH="$SCRIPT_DIR/global/opencode.global.example.jsonc"
-TARGET_DIR="${1:-$(pwd)}"
 
-if [[ ! -d "$TARGET_DIR" ]]; then
-  echo "Target directory does not exist: $TARGET_DIR" >&2
-  exit 1
-fi
+DRY_RUN=0
+FORMAT="text"
+STRICT=0
+PLANNING_ROOT_OVERRIDE="${UMBRELLA_PLANNING_ROOT:-}"
+MEMORY_ROOT_OVERRIDE="${UMBRELLA_MEMORY_ROOT:-}"
+DOCS_README_OVERRIDE="${UMBRELLA_DOCS_README:-}"
+TARGET_ARG=""
 
-TARGET_DIR="$(cd "$TARGET_DIR" && pwd)"
-PROJECT_NAME="$(basename "$TARGET_DIR")"
-DOCS_README_PATH="docs/README.md"
+TARGET_DIR=""
+PROJECT_NAME=""
+PLANNING_ROOT=""
+MEMORY_ROOT=""
+DOCS_README_PATH=""
 
-created=()
-skipped=()
-merged=()
-created_count=0
-skipped_count=0
-merged_count=0
+PLANNING_CANDIDATES=()
+MEMORY_CANDIDATES=()
+WARNINGS=()
+BLOCKED=()
+PLAN_ACTIONS=()
+PLAN_TEMPLATE_RELS=()
+PLAN_TARGET_RELS=()
+PLAN_REASONS=()
 
-MANIFEST_DIR="$TARGET_DIR/.umbrella"
-MANIFEST_FILE="$MANIFEST_DIR/install-manifest.tsv"
+MANIFEST_DIR=""
+MANIFEST_FILE=""
 BOOTSTRAP_TS="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
 
-normalize_relative_root() {
-  local root="$1"
-  root="${root#./}"
-  root="${root%/}"
+show_help() {
+  cat <<'EOF'
+Usage:
+  ./bootstrap.sh [flags] [target_dir]
 
-  if [[ -z "$root" || "$root" == "." || "$root" == "/" ]]; then
-    echo "Invalid umbrella root override: $1" >&2
+Flags:
+  --dry-run                   Show the real bootstrap plan without writing files.
+  --format=text|json          Output format for dry-run. Defaults to text.
+  --planning-root=REL_PATH    Override the canonical planning root.
+  --memory-root=REL_PATH      Override the canonical memory root.
+  --docs-readme=REL_PATH      Override the canonical docs hub path.
+  --strict                    Abort if multiple compatible roots are detected.
+  --help                      Show this help message.
+
+Environment overrides:
+  UMBRELLA_PLANNING_ROOT
+  UMBRELLA_MEMORY_ROOT
+  UMBRELLA_DOCS_README
+EOF
+}
+
+append_warning() {
+  WARNINGS+=("$1")
+}
+
+append_block() {
+  BLOCKED+=("$1")
+}
+
+append_plan_action() {
+  PLAN_ACTIONS+=("$1")
+  PLAN_TEMPLATE_RELS+=("$2")
+  PLAN_TARGET_RELS+=("$3")
+  PLAN_REASONS+=("${4:-}")
+}
+
+normalize_relative_path() {
+  local path="$1"
+  path="${path#./}"
+  path="${path%/}"
+
+  if [[ -z "$path" || "$path" == "." || "$path" == "/" ]]; then
+    echo "Invalid umbrella path override: $1" >&2
     exit 1
   fi
 
-  if [[ "$root" == /* ]]; then
-    echo "Umbrella root overrides must be relative paths, not absolute: $1" >&2
+  if [[ "$path" == /* ]]; then
+    echo "Umbrella path overrides must be relative paths, not absolute: $1" >&2
     exit 1
   fi
 
-  printf '%s' "$root"
+  printf '%s' "$path"
 }
-
-resolve_root() {
-  local override="${1:-}"
-  local default_root="$2"
-  shift 2
-
-  if [[ -n "$override" ]]; then
-    normalize_relative_root "$override"
-    return
-  fi
-
-  local candidate
-  for candidate in "$@"; do
-    if [[ -d "$TARGET_DIR/$candidate" ]]; then
-      printf '%s' "$candidate"
-      return
-    fi
-  done
-
-  printf '%s' "$default_root"
-}
-
-PLANNING_ROOT="$(resolve_root "${UMBRELLA_PLANNING_ROOT:-}" ".planning" "docs/planning" "planning")"
-MEMORY_ROOT="$(resolve_root "${UMBRELLA_MEMORY_ROOT:-}" "docs/memory" "docs/memory" "memory")"
 
 escape_sed_replacement() {
   printf '%s' "$1" | sed 's/[&|]/\\&/g'
 }
 
-PLANNING_ROOT_ESCAPED="$(escape_sed_replacement "$PLANNING_ROOT")"
-MEMORY_ROOT_ESCAPED="$(escape_sed_replacement "$MEMORY_ROOT")"
+json_escape() {
+  printf '%s' "$1" | awk 'BEGIN { ORS="" } { gsub(/\\/,"\\\\"); gsub(/"/,"\\\""); gsub(/\r/,"\\r"); gsub(/\n/,"\\n"); print }'
+}
+
+format_candidate_list() {
+  local joined=""
+  local item
+
+  if [[ $# -eq 0 ]]; then
+    printf '(none)'
+    return
+  fi
+
+  for item in "$@"; do
+    if [[ -n "$joined" ]]; then
+      joined+=", "
+    fi
+    joined+="$item"
+  done
+
+  printf '%s' "$joined"
+}
+
+parse_args() {
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --dry-run)
+        DRY_RUN=1
+        shift
+        ;;
+      --format=*)
+        FORMAT="${1#*=}"
+        shift
+        ;;
+      --planning-root=*)
+        PLANNING_ROOT_OVERRIDE="${1#*=}"
+        shift
+        ;;
+      --memory-root=*)
+        MEMORY_ROOT_OVERRIDE="${1#*=}"
+        shift
+        ;;
+      --docs-readme=*)
+        DOCS_README_OVERRIDE="${1#*=}"
+        shift
+        ;;
+      --strict)
+        STRICT=1
+        shift
+        ;;
+      --help)
+        show_help
+        exit 0
+        ;;
+      --*)
+        echo "Unknown flag: $1" >&2
+        exit 1
+        ;;
+      *)
+        if [[ -n "$TARGET_ARG" ]]; then
+          echo "Only one target directory may be provided." >&2
+          exit 1
+        fi
+        TARGET_ARG="$1"
+        shift
+        ;;
+    esac
+  done
+
+  if [[ -z "$TARGET_ARG" ]]; then
+    TARGET_ARG="$(pwd)"
+  fi
+
+  case "$FORMAT" in
+    text|json)
+      ;;
+    *)
+      echo "Unsupported format: $FORMAT" >&2
+      exit 1
+      ;;
+  esac
+
+  if [[ "$FORMAT" == "json" && "$DRY_RUN" -ne 1 ]]; then
+    echo "--format=json is only supported together with --dry-run." >&2
+    exit 1
+  fi
+}
+
+initialize_target() {
+  if [[ ! -d "$TARGET_ARG" ]]; then
+    echo "Target directory does not exist: $TARGET_ARG" >&2
+    exit 1
+  fi
+
+  TARGET_DIR="$(cd "$TARGET_ARG" && pwd)"
+  PROJECT_NAME="$(basename "$TARGET_DIR")"
+  MANIFEST_DIR="$TARGET_DIR/.umbrella"
+  MANIFEST_FILE="$MANIFEST_DIR/install-manifest.tsv"
+}
+
+detect_root_candidates() {
+  PLANNING_CANDIDATES=()
+  MEMORY_CANDIDATES=()
+
+  if [[ -d "$TARGET_DIR/docs/planning" ]]; then
+    PLANNING_CANDIDATES+=("docs/planning")
+  fi
+  if [[ -d "$TARGET_DIR/planning" ]]; then
+    PLANNING_CANDIDATES+=("planning")
+  fi
+
+  if [[ -d "$TARGET_DIR/docs/memory" ]]; then
+    MEMORY_CANDIDATES+=("docs/memory")
+  fi
+  if [[ -d "$TARGET_DIR/memory" ]]; then
+    MEMORY_CANDIDATES+=("memory")
+  fi
+}
+
+resolve_root() {
+  local kind="$1"
+  local override="$2"
+  local default_root="$3"
+  local selected_root=""
+  shift 3
+  local candidates=("$@")
+  local joined=""
+
+  if [[ -n "$override" ]]; then
+    normalize_relative_path "$override"
+    return
+  fi
+
+  if [[ ${#candidates[@]} -gt 0 ]]; then
+    selected_root="${candidates[0]}"
+  else
+    selected_root="$default_root"
+  fi
+
+  if [[ ${#candidates[@]} -gt 1 ]]; then
+    joined="$(printf '%s, ' "${candidates[@]}")"
+    joined="${joined%, }"
+    append_warning "Multiple compatible ${kind} roots detected (${joined}); selecting ${selected_root}."
+    if [[ "$STRICT" -eq 1 ]]; then
+      append_block "Multiple compatible ${kind} roots detected (${joined}). Pass --${kind}-root to choose one explicitly."
+    fi
+  fi
+
+  printf '%s' "$selected_root"
+}
+
+resolve_paths() {
+  local planning_args=()
+  local memory_args=()
+
+  detect_root_candidates
+
+  if [[ ${#PLANNING_CANDIDATES[@]} -gt 0 ]]; then
+    planning_args=("${PLANNING_CANDIDATES[@]}")
+  fi
+  if [[ ${#MEMORY_CANDIDATES[@]} -gt 0 ]]; then
+    memory_args=("${MEMORY_CANDIDATES[@]}")
+  fi
+
+  PLANNING_ROOT="$(resolve_root "planning" "$PLANNING_ROOT_OVERRIDE" ".planning" "${planning_args[@]+"${planning_args[@]}"}")"
+  MEMORY_ROOT="$(resolve_root "memory" "$MEMORY_ROOT_OVERRIDE" "docs/memory" "${memory_args[@]+"${memory_args[@]}"}")"
+
+  if [[ -n "$DOCS_README_OVERRIDE" ]]; then
+    DOCS_README_PATH="$(normalize_relative_path "$DOCS_README_OVERRIDE")"
+  else
+    DOCS_README_PATH="docs/README.md"
+  fi
+
+  if [[ "$PLANNING_ROOT" != ".planning" ]]; then
+    append_warning "Compatible planning root detected; .planning/ will not be created."
+  fi
+
+  if [[ "$MEMORY_ROOT" != "docs/memory" ]]; then
+    append_warning "Compatible memory root detected; docs/memory/ will not be created."
+  fi
+}
 
 map_target_rel() {
   local rel="$1"
@@ -85,6 +282,9 @@ map_target_rel() {
     docs/memory/*)
       printf '%s/%s' "$MEMORY_ROOT" "${rel#"docs/memory/"}"
       ;;
+    docs/README.md)
+      printf '%s' "$DOCS_README_PATH"
+      ;;
     *)
       printf '%s' "$rel"
       ;;
@@ -94,7 +294,7 @@ map_target_rel() {
 is_mergeable_overlay_target() {
   local rel="$1"
   case "$rel" in
-    AGENTS.md|docs/README.md|"$MEMORY_ROOT/README.md"|"$MEMORY_ROOT/PRINCIPLES.md"|"$MEMORY_ROOT/DECISIONS.md"|"$MEMORY_ROOT/MEMORY_INDEX.md")
+    AGENTS.md|"$DOCS_README_PATH"|"$MEMORY_ROOT/README.md"|"$MEMORY_ROOT/PRINCIPLES.md"|"$MEMORY_ROOT/DECISIONS.md"|"$MEMORY_ROOT/MEMORY_INDEX.md")
       return 0
       ;;
     *)
@@ -103,19 +303,39 @@ is_mergeable_overlay_target() {
   esac
 }
 
+overlay_begin_marker() {
+  local rel="$1"
+  printf '<!-- umbrella-coding:begin file=%s -->' "$rel"
+}
+
+has_overlay_block() {
+  local dest="$1"
+  local rel="$2"
+  local begin
+  begin="$(overlay_begin_marker "$rel")"
+  [[ -f "$dest" ]] && grep -Fq "$begin" "$dest"
+}
+
 render_template_to_file() {
   local src="$1"
   local dest="$2"
+  local planning_root_escaped memory_root_escaped docs_readme_escaped
+
+  planning_root_escaped="$(escape_sed_replacement "$PLANNING_ROOT")"
+  memory_root_escaped="$(escape_sed_replacement "$MEMORY_ROOT")"
+  docs_readme_escaped="$(escape_sed_replacement "$DOCS_README_PATH")"
+
   LC_ALL=C sed \
     -e "s|__PROJECT_NAME__|$PROJECT_NAME|g" \
     -e "s|__PROJECT_ROOT__|$TARGET_DIR|g" \
-    -e "s|__PLANNING_ROOT__|$PLANNING_ROOT_ESCAPED|g" \
-    -e "s|__MEMORY_ROOT__|$MEMORY_ROOT_ESCAPED|g" \
-    -e "s|__DOCS_README_PATH__|$DOCS_README_PATH|g" \
-    -e "s|\\.planning/|$PLANNING_ROOT_ESCAPED/|g" \
-    -e "s|\`\\.planning\`|\`$PLANNING_ROOT_ESCAPED\`|g" \
-    -e "s|docs/memory/|$MEMORY_ROOT_ESCAPED/|g" \
-    -e "s|\`docs/memory\`|\`$MEMORY_ROOT_ESCAPED\`|g" \
+    -e "s|__PLANNING_ROOT__|$planning_root_escaped|g" \
+    -e "s|__MEMORY_ROOT__|$memory_root_escaped|g" \
+    -e "s|__DOCS_README_PATH__|$docs_readme_escaped|g" \
+    -e "s|\\.planning/|$planning_root_escaped/|g" \
+    -e "s|\`\\.planning\`|\`$planning_root_escaped\`|g" \
+    -e "s|docs/memory/|$memory_root_escaped/|g" \
+    -e "s|\`docs/memory\`|\`$memory_root_escaped\`|g" \
+    -e "s|docs/README.md|$docs_readme_escaped|g" \
     "$src" > "$dest"
 }
 
@@ -123,16 +343,10 @@ append_overlay_block() {
   local src="$1"
   local dest="$2"
   local rel="$3"
-  local begin="<!-- umbrella-coding:begin file=$rel -->"
-  local end="<!-- umbrella-coding:end file=$rel -->"
+  local begin end tmp_render
 
-  if grep -Fq "$begin" "$dest"; then
-    skipped+=("$rel")
-    skipped_count=$((skipped_count + 1))
-    return
-  fi
-
-  local tmp_render
+  begin="$(overlay_begin_marker "$rel")"
+  end="<!-- umbrella-coding:end file=$rel -->"
   tmp_render="$(mktemp)"
 
   case "$rel" in
@@ -145,12 +359,12 @@ append_overlay_block() {
 - For future sessions, prefer startup context from:
   1. `AGENTS.md`
   2. `__PLANNING_ROOT__/STATE.md`
-  3. `docs/README.md`
+  3. `__DOCS_README_PATH__`
 - Treat `__PLANNING_ROOT__/` and `__MEMORY_ROOT__/` as the umbrella-compatible continuity roots selected for this repository.
 - Track installation actions in `.umbrella/install-manifest.tsv`.
 EOF
       ;;
-    docs/README.md)
+    "$DOCS_README_PATH")
       cat > "$tmp_render" <<'EOF'
 ## Umbrella Bootstrap Additions
 
@@ -191,7 +405,6 @@ EOF
       cat > "$tmp_render" <<'EOF'
 ## Umbrella note
 
-This memory area is an additive continuity layer.
 Treat this path as the umbrella-compatible memory root selected for this repository.
 EOF
       ;;
@@ -210,30 +423,82 @@ EOF
   } >> "$dest"
 
   rm -f "$tmp_render" "$tmp_render.rendered"
-  merged+=("$rel")
-  merged_count=$((merged_count + 1))
 }
 
-render_copy() {
-  local src="$1"
-  local dest="$2"
-  local rel="$3"
-  mkdir -p "$(dirname "$dest")"
-  if [[ -e "$dest" ]]; then
-    if is_mergeable_overlay_target "$rel"; then
-      append_overlay_block "$src" "$dest" "$rel"
+build_bootstrap_plan() {
+  local src template_rel target_rel dest
+
+  PLAN_ACTIONS=()
+  PLAN_TEMPLATE_RELS=()
+  PLAN_TARGET_RELS=()
+  PLAN_REASONS=()
+
+  while IFS= read -r -d '' src; do
+    template_rel="${src#$TEMPLATE_DIR/}"
+    target_rel="$(map_target_rel "$template_rel")"
+    dest="$TARGET_DIR/$target_rel"
+
+    if [[ -e "$dest" ]]; then
+      if is_mergeable_overlay_target "$target_rel"; then
+        if has_overlay_block "$dest" "$target_rel"; then
+          append_plan_action "skip" "$template_rel" "$target_rel" "overlay already installed"
+        else
+          append_plan_action "merge" "$template_rel" "$target_rel" "merge-safe overlay"
+        fi
+      else
+        append_plan_action "skip" "$template_rel" "$target_rel" "already exists"
+      fi
     else
-      skipped+=("$rel")
-      skipped_count=$((skipped_count + 1))
+      append_plan_action "create" "$template_rel" "$target_rel" "new umbrella file"
     fi
-    return
-  fi
-  render_template_to_file "$src" "$dest"
-  created+=("$rel")
-  created_count=$((created_count + 1))
+  done < <(find "$TEMPLATE_DIR" -type f ! -name '.DS_Store' -print0 | sort -z)
+}
+
+apply_bootstrap_plan() {
+  local index action template_rel target_rel src dest
+
+  for index in "${!PLAN_ACTIONS[@]}"; do
+    action="${PLAN_ACTIONS[$index]}"
+    template_rel="${PLAN_TEMPLATE_RELS[$index]}"
+    target_rel="${PLAN_TARGET_RELS[$index]}"
+    src="$TEMPLATE_DIR/$template_rel"
+    dest="$TARGET_DIR/$target_rel"
+
+    case "$action" in
+      create)
+        mkdir -p "$(dirname "$dest")"
+        render_template_to_file "$src" "$dest"
+        ;;
+      merge)
+        mkdir -p "$(dirname "$dest")"
+        append_overlay_block "$src" "$dest" "$target_rel"
+        ;;
+      skip)
+        ;;
+      *)
+        echo "Unknown bootstrap action: $action" >&2
+        exit 1
+        ;;
+    esac
+  done
+}
+
+count_plan_actions() {
+  local wanted="$1"
+  local count=0
+  local action
+
+  for action in "${PLAN_ACTIONS[@]}"; do
+    if [[ "$action" == "$wanted" ]]; then
+      count=$((count + 1))
+    fi
+  done
+
+  printf '%s' "$count"
 }
 
 write_manifest() {
+  local index
   mkdir -p "$MANIFEST_DIR"
   {
     printf "# umbrella-coding bootstrap manifest\n"
@@ -243,54 +508,202 @@ write_manifest() {
     printf "planning_root\t%s\n" "$PLANNING_ROOT"
     printf "memory_root\t%s\n" "$MEMORY_ROOT"
     printf "docs_readme\t%s\n" "$DOCS_README_PATH"
-    for item in "${created[@]-}"; do
-      [[ -n "$item" ]] || continue
-      printf "created\t%s\n" "$item"
-    done
-    for item in "${merged[@]-}"; do
-      [[ -n "$item" ]] || continue
-      printf "merged\t%s\n" "$item"
-    done
-    for item in "${skipped[@]-}"; do
-      [[ -n "$item" ]] || continue
-      printf "skipped\t%s\n" "$item"
+    for index in "${!PLAN_ACTIONS[@]}"; do
+      printf "%s\t%s\n" "${PLAN_ACTIONS[$index]}" "${PLAN_TARGET_RELS[$index]}"
     done
   } > "$MANIFEST_FILE"
 }
 
-while IFS= read -r -d '' src; do
-  rel="${src#$TEMPLATE_DIR/}"
-  target_rel="$(map_target_rel "$rel")"
-  render_copy "$src" "$TARGET_DIR/$target_rel" "$target_rel"
-done < <(find "$TEMPLATE_DIR" -type f ! -name '.DS_Store' -print0 | sort -z)
+print_text_plan() {
+  local index
 
-write_manifest
+  cat <<EOF
+Umbrella bootstrap ${DRY_RUN:+dry-run }plan
 
-cat <<MSG
+Target:
+- $TARGET_DIR
+
+Detected roots:
+- planning candidates: $(format_candidate_list "${PLANNING_CANDIDATES[@]+"${PLANNING_CANDIDATES[@]}"}")
+- memory candidates: $(format_candidate_list "${MEMORY_CANDIDATES[@]+"${MEMORY_CANDIDATES[@]}"}")
+
+Resolved roots:
+- planning_root: $PLANNING_ROOT
+- memory_root: $MEMORY_ROOT
+- docs_readme: $DOCS_README_PATH
+EOF
+
+  if [[ ${#WARNINGS[@]} -gt 0 ]]; then
+    printf '\nWarnings:\n'
+    for index in "${!WARNINGS[@]}"; do
+      printf -- '- %s\n' "${WARNINGS[$index]}"
+    done
+  fi
+
+  if [[ ${#BLOCKED[@]} -gt 0 ]]; then
+    printf '\nBlocked items:\n'
+    for index in "${!BLOCKED[@]}"; do
+      printf -- '- %s\n' "${BLOCKED[$index]}"
+    done
+  fi
+
+  printf '\nPlanned actions:\n'
+  for index in "${!PLAN_ACTIONS[@]}"; do
+    printf -- '- %s: %s' "${PLAN_ACTIONS[$index]}" "${PLAN_TARGET_RELS[$index]}"
+    if [[ -n "${PLAN_REASONS[$index]}" ]]; then
+      printf ' (%s)' "${PLAN_REASONS[$index]}"
+    fi
+    printf '\n'
+  done
+
+  cat <<EOF
+
+Summary:
+- create: $(count_plan_actions create)
+- merge: $(count_plan_actions merge)
+- skip: $(count_plan_actions skip)
+- block: ${#BLOCKED[@]}
+EOF
+}
+
+print_json_plan() {
+  local index first
+
+  printf '{\n'
+  printf '  "target": "%s",\n' "$(json_escape "$TARGET_DIR")"
+  printf '  "detected": {\n'
+  printf '    "planning_candidates": ['
+  first=1
+  for index in "${!PLANNING_CANDIDATES[@]}"; do
+    if [[ $first -eq 0 ]]; then
+      printf ', '
+    fi
+    first=0
+    printf '"%s"' "$(json_escape "${PLANNING_CANDIDATES[$index]}")"
+  done
+  printf '],\n'
+  printf '    "memory_candidates": ['
+  first=1
+  for index in "${!MEMORY_CANDIDATES[@]}"; do
+    if [[ $first -eq 0 ]]; then
+      printf ', '
+    fi
+    first=0
+    printf '"%s"' "$(json_escape "${MEMORY_CANDIDATES[$index]}")"
+  done
+  printf ']\n'
+  printf '  },\n'
+  printf '  "resolved": {\n'
+  printf '    "planning_root": "%s",\n' "$(json_escape "$PLANNING_ROOT")"
+  printf '    "memory_root": "%s",\n' "$(json_escape "$MEMORY_ROOT")"
+  printf '    "docs_readme": "%s"\n' "$(json_escape "$DOCS_README_PATH")"
+  printf '  },\n'
+  printf '  "actions": [\n'
+  first=1
+  for index in "${!PLAN_ACTIONS[@]}"; do
+    if [[ $first -eq 0 ]]; then
+      printf ',\n'
+    fi
+    first=0
+    printf '    { "type": "%s", "path": "%s", "reason": "%s" }' \
+      "$(json_escape "${PLAN_ACTIONS[$index]}")" \
+      "$(json_escape "${PLAN_TARGET_RELS[$index]}")" \
+      "$(json_escape "${PLAN_REASONS[$index]}")"
+  done
+  printf '\n  ],\n'
+  printf '  "warnings": ['
+  first=1
+  for index in "${!WARNINGS[@]}"; do
+    if [[ $first -eq 0 ]]; then
+      printf ', '
+    fi
+    first=0
+    printf '"%s"' "$(json_escape "${WARNINGS[$index]}")"
+  done
+  printf '],\n'
+  printf '  "blocked": ['
+  first=1
+  for index in "${!BLOCKED[@]}"; do
+    if [[ $first -eq 0 ]]; then
+      printf ', '
+    fi
+    first=0
+    printf '"%s"' "$(json_escape "${BLOCKED[$index]}")"
+  done
+  printf '],\n'
+  printf '  "summary": {\n'
+  printf '    "create": %s,\n' "$(count_plan_actions create)"
+  printf '    "merge": %s,\n' "$(count_plan_actions merge)"
+  printf '    "skip": %s,\n' "$(count_plan_actions skip)"
+  printf '    "block": %s\n' "${#BLOCKED[@]}"
+  printf '  }\n'
+  printf '}\n'
+}
+
+render_plan() {
+  case "$FORMAT" in
+    json)
+      print_json_plan
+      ;;
+    *)
+      print_text_plan
+      ;;
+  esac
+}
+
+print_apply_summary() {
+  local created_count merged_count skipped_count
+  local index
+
+  created_count="$(count_plan_actions create)"
+  merged_count="$(count_plan_actions merge)"
+  skipped_count="$(count_plan_actions skip)"
+
+  cat <<EOF
 
 Bootstrap complete for: $TARGET_DIR
 
-Created:
-$(for item in "${created[@]-}"; do [[ -n "$item" ]] && printf '  - %s\n' "$item"; done)
-MSG
+Resolved roots:
+  - planning_root: $PLANNING_ROOT
+  - memory_root: $MEMORY_ROOT
+  - docs_readme: $DOCS_README_PATH
+EOF
 
-if [[ $merged_count -gt 0 ]]; then
-  cat <<MSG
+  if [[ ${#WARNINGS[@]} -gt 0 ]]; then
+    printf '\nWarnings:\n'
+    for index in "${!WARNINGS[@]}"; do
+      printf '  - %s\n' "${WARNINGS[$index]}"
+    done
+  fi
 
-Merged (overlay block appended, original content preserved):
-$(for item in "${merged[@]-}"; do [[ -n "$item" ]] && printf '  - %s\n' "$item"; done)
-MSG
-fi
+  if [[ "$created_count" -gt 0 ]]; then
+    printf '\nCreated:\n'
+    for index in "${!PLAN_ACTIONS[@]}"; do
+      if [[ "${PLAN_ACTIONS[$index]}" == "create" ]]; then
+        printf '  - %s\n' "${PLAN_TARGET_RELS[$index]}"
+      fi
+    done
+  fi
 
-if [[ $skipped_count -gt 0 ]]; then
-  cat <<MSG
+  if [[ "$merged_count" -gt 0 ]]; then
+    printf '\nMerged (overlay block appended, original content preserved):\n'
+    for index in "${!PLAN_ACTIONS[@]}"; do
+      if [[ "${PLAN_ACTIONS[$index]}" == "merge" ]]; then
+        printf '  - %s\n' "${PLAN_TARGET_RELS[$index]}"
+      fi
+    done
+  fi
 
-Skipped (already existed):
-$(for item in "${skipped[@]-}"; do [[ -n "$item" ]] && printf '  - %s\n' "$item"; done)
-MSG
-fi
+  if [[ "$skipped_count" -gt 0 ]]; then
+    printf '\nSkipped:\n'
+    for index in "${!PLAN_ACTIONS[@]}"; do
+      if [[ "${PLAN_ACTIONS[$index]}" == "skip" ]]; then
+        printf '  - %s\n' "${PLAN_TARGET_RELS[$index]}"
+      fi
+    done
+  fi
 
-cat <<MSG
+  cat <<EOF
 
 Recommended next steps:
   1. Review AGENTS.md and customize the project contract.
@@ -300,7 +713,35 @@ Recommended next steps:
   5. In OpenCode, run /connect and /models once to set your default cheap model.
   6. Start with a message like:
      "Understand this project, map the codebase, infer the project profile, update PROJECT and STATE, and tell me the source of truth."
-  7. Review $MANIFEST_FILE for created/merged/skipped files.
+  7. Review $MANIFEST_FILE for selected roots plus created/merged/skipped files.
 
 If you also use Claude Code + OMC, keep the generated AGENTS.md, CLAUDE.md, $PLANNING_ROOT/, profiles/, and docs/verification-matrix.md as the shared project context.
-MSG
+EOF
+}
+
+main() {
+  parse_args "$@"
+  initialize_target
+  resolve_paths
+  build_bootstrap_plan
+
+  if [[ "$DRY_RUN" -eq 1 ]]; then
+    render_plan
+    if [[ ${#BLOCKED[@]} -gt 0 ]]; then
+      exit 1
+    fi
+    exit 0
+  fi
+
+  if [[ ${#BLOCKED[@]} -gt 0 ]]; then
+    printf 'Bootstrap aborted due to blocked items:\n' >&2
+    printf '  - %s\n' "${BLOCKED[@]}" >&2
+    exit 1
+  fi
+
+  apply_bootstrap_plan
+  write_manifest
+  print_apply_summary
+}
+
+main "$@"
