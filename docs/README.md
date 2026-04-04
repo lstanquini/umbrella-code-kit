@@ -43,6 +43,7 @@ This file is the entry point for canonical documentation in this repository.
 - Keep the kit low-friction.
 - Prefer additive changes over rewrites.
 - Any behavior change in bootstrap or templates should update at least one canonical doc.
+- `STATE.md` is the canonical control file for current truth, next safe step, known baseline, and live risks; keep its headings stable and scannable.
 - In a freshly bootstrapped project, `docs/memory/` starts as sparse seed context, not as established project memory.
 - Reusable runtime files that are mirrored into `templates/` must be checked for drift before closing major edits.
 - Cost posture changes should update `docs/model-routing.md`.

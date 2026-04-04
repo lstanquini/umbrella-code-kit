@@ -5,6 +5,9 @@ This document records the current support posture of umbrella-coding across runt
 The goal is not perfect parity theater.
 The goal is to be honest about what is strong, what is partial, and what is intentionally out of scope.
 
+This document answers runtime support posture.
+For shared-vs-runtime-local file boundaries and workflow rules, use `docs/multi-runtime-compatibility.md`.
+
 ## Core rule
 
 umbrella-coding aims for shared context parity first, not feature parity first.
@@ -43,7 +46,7 @@ What is strong:
 
 - shared contract via `AGENTS.md`
 - compatibility surface via `CLAUDE.md`
-- GSD-style continuity via `.planning/`
+- GSD-style continuity via the selected planning root (default `.planning/`)
 - most conceptual operating rules transfer cleanly
 
 What is partial:

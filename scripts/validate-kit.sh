@@ -10,7 +10,8 @@ cd "$ROOT_DIR"
 empty_dir="$(mktemp -d /tmp/umbrella-validate-empty-XXXXXX)"
 existing_dir="$(mktemp -d /tmp/umbrella-validate-existing-XXXXXX)"
 structured_dir="$(mktemp -d /tmp/umbrella-validate-structured-XXXXXX)"
-trap 'rm -rf "$empty_dir" "$existing_dir" "$structured_dir"' EXIT
+rollback_dir="$(mktemp -d /tmp/umbrella-validate-rollback-XXXXXX)"
+trap 'rm -rf "$empty_dir" "$existing_dir" "$structured_dir" "$rollback_dir"' EXIT
 
 ./bootstrap.sh "$empty_dir" >/dev/null
 [[ -f "$empty_dir/AGENTS.md" ]]
@@ -75,6 +76,26 @@ grep -q 'docs/memory/' "$structured_dir/AGENTS.md"
 [[ "$(grep -c '^<!-- umbrella-coding:begin file=docs/README.md -->$' "$structured_dir/docs/README.md")" -eq 1 ]]
 [[ "$(grep -c '^<!-- umbrella-coding:begin file=docs/memory/README.md -->$' "$structured_dir/docs/memory/README.md")" -eq 1 ]]
 
+mkdir -p "$rollback_dir/docs"
+printf 'rollback agents\n' > "$rollback_dir/AGENTS.md"
+printf '# Rollback docs\n' > "$rollback_dir/docs/README.md"
+./bootstrap.sh "$rollback_dir" >/dev/null
+
+rollback_dry_run="$(./scripts/uninstall-from-manifest.sh --dry-run "$rollback_dir")"
+grep -q 'Would remove created files:' <<<"$rollback_dry_run"
+grep -q -- '- .planning/PROJECT.md' <<<"$rollback_dry_run"
+[[ -f "$rollback_dir/.planning/PROJECT.md" ]]
+[[ -f "$rollback_dir/.umbrella/install-manifest.tsv" ]]
+
+./scripts/uninstall-from-manifest.sh "$rollback_dir" >/dev/null
+[[ -f "$rollback_dir/AGENTS.md" ]]
+[[ -f "$rollback_dir/docs/README.md" ]]
+grep -q '^rollback agents$' "$rollback_dir/AGENTS.md"
+grep -q '^# Rollback docs$' "$rollback_dir/docs/README.md"
+[[ ! -e "$rollback_dir/.planning" ]]
+[[ ! -e "$rollback_dir/.umbrella" ]]
+[[ ! -e "$rollback_dir/docs/context-discipline.md" ]]
+
 [[ -f "$ROOT_DIR/examples/greenfield-backend-api/.planning/PROJECT.md" ]]
 [[ -f "$ROOT_DIR/examples/existing-automation-repo/.planning/PROJECT.md" ]]
 [[ -f "$ROOT_DIR/docs/context-discipline.md" ]]
@@ -82,5 +103,6 @@ grep -q 'docs/memory/' "$structured_dir/AGENTS.md"
 [[ -f "$ROOT_DIR/docs/multi-runtime-compatibility.md" ]]
 [[ -f "$ROOT_DIR/docs/release-checklist.md" ]]
 [[ -f "$ROOT_DIR/CHANGELOG.md" ]]
+[[ -f "$ROOT_DIR/scripts/uninstall-from-manifest.sh" ]]
 
 echo "umbrella-coding validation passed."

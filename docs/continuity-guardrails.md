@@ -15,12 +15,27 @@ It should be hard to lose standards, context, or architectural intent without no
 
 After substantial work, update `.planning/STATE.md`.
 
-The state should answer:
+The state is a control file, not a diary.
+Keep its headings stable enough that another runtime can scan it quickly.
 
-- what is true now
-- what changed
-- what remains risky
-- where to resume next
+The state should keep these sections explicit:
+
+- `Delivery Status`
+- `Canonical Continuity`
+- `Current Truth`
+- `Next Safe Step`
+- `Regression Baseline`
+- `Open Risks`
+- `Pending Updates`
+- `Blockers`
+
+The content should answer:
+
+- what is true now, not what was merely discussed
+- which roots and files are canonical right now
+- what the next safe resume step is
+- what is already known to pass
+- what remains risky or ambiguous
 
 ### 2. Decisions must not stay only in chat
 
@@ -72,6 +87,7 @@ For meaningful behavior changes, add or update tests, checks, smokes, or evals w
 Without durable verification, continuity becomes wishful thinking.
 
 When the project already has a known passing baseline, record it in `.planning/STATE.md` and compare against it after the change.
+Do not let the regression baseline become a stale trophy; keep it current enough to help the next real change.
 
 ### 7. Resume quality matters
 

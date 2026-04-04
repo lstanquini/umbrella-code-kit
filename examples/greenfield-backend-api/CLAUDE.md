@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-This project uses `AGENTS.md` plus `.planning/` as the canonical context.
+This project uses `AGENTS.md` plus the selected planning root as the canonical continuity context.
 
 ## Read first
 
@@ -8,12 +8,13 @@ This project uses `AGENTS.md` plus `.planning/` as the canonical context.
 2. `.planning/STATE.md`
 3. `docs/README.md`
 4. if explicit, the current project profile in `AGENTS.md` or `.planning/PROJECT.md`
+5. if `.umbrella/install-manifest.tsv` exists and records a different compatible `planning_root`, follow that root for `STATE.md`, `PROJECT.md`, `DECISIONS.md`, and `SCOPE.md`
 
 ## Session-start note
 
 If a fresh Claude Code or OMC session seems cold, the recommended first user message is:
 
-`Read AGENTS.md, .planning/STATE.md, and docs/README.md first. Use them as the canonical operating context before acting.`
+`Read AGENTS.md, .planning/STATE.md, and docs/README.md first. If .umbrella/install-manifest.tsv points to a different planning_root, use that root instead. Treat them as the canonical operating context before acting.`
 
 This is meant to align the session once at startup.
 It is not meant to be repeated in every task prompt.

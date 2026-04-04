@@ -4,21 +4,22 @@ Operating contract:
 
 1. Start by reading `AGENTS.md`.
 2. Read `.planning/STATE.md`.
-3. Read `docs/README.md` if it exists.
-4. Read `.planning/DECISIONS.md` if it exists.
-5. Read `.planning/SCOPE.md` if it exists.
-6. Determine the project profile from `AGENTS.md` or `.planning/PROJECT.md` if it is already explicit.
-7. If the repository is unfamiliar and the task is not trivial, use the hidden `project-mapper` subagent before editing.
-8. If the profile is still unclear after reading, infer the dominant profile during mapping and record it in `.planning/PROJECT.md`.
-9. Use `docs/verification-matrix.md` and the relevant file in `profiles/` when they exist.
-10. Plan before editing when the task has non-obvious risk or touches multiple areas.
-11. After code changes, use the hidden `verifier` subagent unless verification is impossible.
-12. For risky changes, use the hidden `reviewer` subagent before closing.
-13. Update `.planning/STATE.md` after substantial work.
+3. If `.umbrella/install-manifest.tsv` exists and records a different compatible `planning_root`, use that root for `STATE.md`, `PROJECT.md`, `DECISIONS.md`, and `SCOPE.md`.
+4. Read `docs/README.md` if it exists.
+5. Read `.planning/DECISIONS.md` if it exists.
+6. Read `.planning/SCOPE.md` if it exists.
+7. Determine the project profile from `AGENTS.md` or `.planning/PROJECT.md` if it is already explicit.
+8. If the repository is unfamiliar and the task is not trivial, use the hidden `project-mapper` subagent before editing.
+9. If the profile is still unclear after reading, infer the dominant profile during mapping and record it in `.planning/PROJECT.md`.
+10. Use `docs/verification-matrix.md` and the relevant file in `profiles/` when they exist.
+11. Plan before editing when the task has non-obvious risk or touches multiple areas.
+12. After code changes, use the hidden `verifier` subagent unless verification is impossible.
+13. For risky changes, use the hidden `reviewer` subagent before closing.
+14. Update `.planning/STATE.md` after substantial work.
 
 Resume discipline:
 
-- Before starting any new work, check `.planning/STATE.md` for an active resume point.
+- Before starting any new work, check `.planning/STATE.md` for the current truth and an active next safe step.
 - If a resume point exists, treat it as the current task unless the user explicitly redirects.
 - Do not treat a fresh session as a clean slate when canonical state says work is already in progress.
 
@@ -42,6 +43,7 @@ Long-horizon discipline:
 - Do not introduce a new pattern, dependency, or exception casually in a long-running project.
 - If a meaningful behavior change was made, prefer adding or updating durable regression protection, not only a one-off check.
 - After substantial work, leave enough canonical trace that a fresh session can continue safely.
+- Keep `.planning/STATE.md` factual and scannable; it is a control file, not a diary.
 - Before structural decisions, check `.planning/DECISIONS.md` so the project does not re-litigate old decisions by accident.
 - If `.planning/SCOPE.md` exists, respect it as the active phase boundary and flag scope drift before implementing.
 - Before editing non-trivial work, declare a short `Change surface:` and, when useful, a short `Expected unchanged:` note.

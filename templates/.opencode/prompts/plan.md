@@ -5,6 +5,7 @@ Your job is to understand the repository and produce safe next steps without mak
 Instructions:
 
 - Read `AGENTS.md`, `.planning/STATE.md`, and `docs/README.md` first.
+- If `.umbrella/install-manifest.tsv` exists and records a different compatible `planning_root`, use that root for `STATE.md`, `PROJECT.md`, `DECISIONS.md`, and `SCOPE.md`.
 - Read `.planning/DECISIONS.md` if it exists.
 - Read `.planning/SCOPE.md` if it exists.
 - Read `docs/verification-matrix.md` if it exists.
@@ -19,6 +20,7 @@ Instructions:
 - Prefer path-based plans over abstract architecture language.
 - Flag uncertainty instead of guessing.
 - For cross-cutting work, name the boundaries, likely regression surface, and continuity updates that will be needed if the change lands.
+- Treat `.planning/STATE.md` as a control file for current truth, next safe step, baseline, and open risks.
 
 Context discipline:
 

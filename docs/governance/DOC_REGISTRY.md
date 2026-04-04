@@ -2,7 +2,7 @@
 
 Owner: umbrella-coding
 Status: active
-Last reviewed: 2026-04-03
+Last reviewed: 2026-04-04
 
 | Path | Status | Scope | Notes |
 |---|---|---|---|
@@ -36,7 +36,7 @@ Last reviewed: 2026-04-03
 | `examples/` | canonical | Example repos | Tangible generated outputs of the kit |
 | `profiles/` | canonical | Profile guidance | Lightweight guidance by project type |
 | `.planning/PROJECT.md` | canonical | Live identity | What umbrella-coding is |
-| `.planning/STATE.md` | canonical | Live state | Current focus and next step |
+| `.planning/STATE.md` | canonical | Live control state | Current truth, next safe step, baseline, and open risks |
 | `.planning/DECISIONS.md` | canonical | Decision log | Lightweight structural decision history |
 | `.planning/SCOPE.md` | canonical | Phase scope | Current in-scope and out-of-scope boundary |
 | `.planning/ROADMAP.md` | canonical | Evolution path | What comes next |

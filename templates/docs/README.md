@@ -31,6 +31,7 @@ This file is the entry point for canonical project documentation.
 
 - Every canonical document should have a clear purpose.
 - Behavior changes should update at least one canonical doc.
+- `STATE.md` should stay machine-scannable and stable enough to answer current truth, next safe step, known baseline, and live risks.
 - In a freshly bootstrapped project, `docs/memory/` starts as sparse seed context, not as established project memory.
 - Superseded documents should be marked, not silently deleted.
 - Profile guidance should stay lightweight and practical.

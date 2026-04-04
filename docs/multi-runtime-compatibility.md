@@ -2,6 +2,9 @@
 
 umbrella-coding is OpenCode-first, but it is intentionally designed so the same project can also be worked on from Claude Code and OMC-style workflows without fragmenting context.
 
+This document governs shared-versus-runtime-local file ownership and workflow discipline.
+For the current strength or weakness of each runtime path, use `docs/runtime-parity.md`.
+
 ## The basic rule
 
 Keep project truth in shared context files.
@@ -90,7 +93,7 @@ Examples:
 - Claude Code learns another version from an overgrown `CLAUDE.md`
 - nobody notices until the agent starts behaving inconsistently
 
-umbrella-coding avoids this by keeping `CLAUDE.md` intentionally thin and making `AGENTS.md` plus `.planning/` the real contract.
+umbrella-coding avoids this by keeping `CLAUDE.md` intentionally thin and making `AGENTS.md` plus the selected planning root the real contract.
 
 ## Recommended policy
 

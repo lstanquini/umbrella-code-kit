@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.5 - 2026-04-04
+
+Continuity contract and safer adoption refinement.
+
+Included in this update:
+
+- `STATE.md` is now treated as a stable control file with explicit sections for current truth, next safe step, baseline, and open risks
+- continuity docs, prompts, and Claude compatibility guidance now reinforce canonical planning roots more explicitly
+- monorepo verification guidance now borrows persistence checks when schemas, migrations, generated clients, or policies are touched
+- runtime support docs now distinguish support posture from shared-versus-runtime-local ownership more clearly
+- rollback assistance now removes manifest-tracked created files without touching merged overlay content
+
 ## 0.1.4 - 2026-04-04
 
 Predictable bootstrap planning before write.

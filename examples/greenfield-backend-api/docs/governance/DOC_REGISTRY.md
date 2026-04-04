@@ -20,6 +20,6 @@ Status: active
 | `docs/runtime-harness-awareness.md` | canonical | Runtime awareness | Explains same-model differences across runtimes |
 | `profiles/` | canonical | Profile guidance | Lightweight posture by project type |
 | `.planning/PROJECT.md` | canonical | Live project identity | Scope and context |
-| `.planning/STATE.md` | canonical | Live current state | What is happening now |
+| `.planning/STATE.md` | canonical | Live control state | Current truth, next safe step, baseline, and open risks |
 | `.planning/ROADMAP.md` | canonical | Official sequence of work | High-level evolution |
 | `.planning/REQUIREMENTS.md` | canonical | Verifiable requirements | Delivery traceability |

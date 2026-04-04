@@ -32,9 +32,9 @@ Na pratica, isso significa:
 
 - um contrato canonico via `AGENTS.md`
 - compatibilidade com Claude Code via `CLAUDE.md`
-- memoria viva via `.planning/`
-- log leve de decisoes em `.planning/DECISIONS.md`
-- limite ativo de fase em `.planning/SCOPE.md`
+- memoria viva via uma root canonica de planning (`.planning/` por default)
+- log leve de decisoes na root canonica de planning
+- limite ativo de fase na root canonica de planning
 - documentacao minima via `docs/README.md` e `DOC_REGISTRY.md`
 - uma memory layer local em `docs/memory/` para principios, decisoes e indice tematico
 - perfis leves por tipo de projeto e uma matriz de verificacao reutilizavel
@@ -55,7 +55,7 @@ Na pratica, isso significa:
 
 O kit agora deixa mais explicito o que e estrutural e o que e especifico de runtime.
 
-- `core` = contexto canonico, `.planning/`, perfis, verificacao, coordenacao leve, evals
+- `core` = contexto canonico, root de planning, perfis, verificacao, coordenacao leve, evals
 - `adapters` = OpenCode, compatibilidade Claude/OMC e qualquer superficie especifica de runtime
 
 Isso nao muda o comportamento do kit. So evita acoplamento silencioso e ajuda a evoluir suporte multi-runtime sem bagunca.
@@ -74,10 +74,10 @@ Perfis incluidos:
 
 O fluxo esperado e simples:
 
-1. o agente le `AGENTS.md` e `.planning/STATE.md`
+1. o agente le `AGENTS.md` e o `STATE.md` da root de planning canonica
 2. se o perfil ja estiver explicito, ele o usa
 3. se nao estiver, ele infere na primeira passagem de mapeamento
-4. ele registra isso em `.planning/PROJECT.md`
+4. ele registra isso no `PROJECT.md` da root de planning canonica
 5. ele fecha a tarefa usando `docs/verification-matrix.md`
 
 Isso mantem a experiencia de "abrir a pasta e comecar", mas com verificacao menos generica.
@@ -116,13 +116,25 @@ Para projetos longos, o kit agora reforca tres artefatos simples:
 
 - `DECISIONS.md` para decisoes estruturais
 - `SCOPE.md` para o limite da fase atual
-- `Regression Baseline` em `STATE.md` para comparar o que estava funcionando antes da mudanca
+- `STATE.md` como arquivo de controle para verdade atual, proximo passo seguro, baseline e riscos vivos
 
 Isso ajuda a evitar tres falhas classicas:
 
 - re-litigar decisoes antigas
 - implementar fora do escopo sem perceber
 - quebrar algo que antes passava sem deixar a regressao explicita
+
+Para reduzir ambiguidade entre runtimes, o `STATE.md` agora deve ficar estavel o suficiente para ser escaneado por qualquer agente.
+As secoes esperadas sao:
+
+- `Delivery Status`
+- `Canonical Continuity`
+- `Current Truth`
+- `Next Safe Step`
+- `Regression Baseline`
+- `Open Risks`
+- `Pending Updates`
+- `Blockers`
 
 ## Memoria local e shared memory opcional
 
@@ -240,7 +252,7 @@ E depois simplesmente comece a conversar com o agente, sem ter que redesenhar to
 ## O que o repositorio umbrella-coding entrega
 
 - `bootstrap.sh` para aplicar o kit em qualquer repositorio
-- templates de `AGENTS.md`, `CLAUDE.md`, `.planning/`, `docs/`, `profiles/` e `opencode.jsonc`
+- templates de `AGENTS.md`, continuidade canonica de planning, `docs/`, `profiles/` e `opencode.jsonc`
 - prompts locais para um agente principal e subagentes ocultos de mapeamento, review e verificacao
 - documentacao para operar o kit com consistencia
 - um guard leve para drift entre arquivos espelhados da raiz e `templates/`
@@ -330,7 +342,20 @@ O `--dry-run` usa a mesma logica real do bootstrap:
 - informa o que seria `create`, `merge` e `skip`
 - nao escreve manifesto nem altera arquivos do projeto
 
-Hoje o bootstrap ainda nao tem rollback automatico por manifesto.
+Tambem existe rollback assistido pelo manifesto para os arquivos criados pelo bootstrap:
+
+```bash
+./scripts/uninstall-from-manifest.sh /path/to/project
+```
+
+Ou para inspecao sem escrita:
+
+```bash
+./scripts/uninstall-from-manifest.sh --dry-run /path/to/project
+```
+
+Esse rollback remove apenas arquivos registrados como `create`.
+Blocos de overlay `merge` continuam preservados e exigem revisao manual, por seguranca.
 
 O estado final pretendido e ter um unico modelo operacional do umbrella, sem criar um segundo canônico paralelo so porque o projeto ja usava outro layout equivalente.
 
