@@ -7,7 +7,7 @@ v1 complete and phase-5 large-project hardening complete. The next work is optio
 ## Current Position
 
 - Status: v1 complete with post-v1 hardening for context discipline, runtime awareness, subagent coordination, and large-project continuity discipline
-- Last activity: 2026-04-03 - added mature scale presets, continuity guardrails, and evals for long-running project behavior
+- Last activity: 2026-04-04 - clarified that bootstrapped `docs/memory/` starts as sparse seed context, not established project memory
 - Resume point: if work resumes, choose between release packaging, more examples, or optional future enhancements
 
 ## Regression Baseline
